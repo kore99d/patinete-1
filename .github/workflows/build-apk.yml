@@ -1,0 +1,42 @@
+name: Build APK
+
+# Roda ao enviar código para main, em Pull Requests, e manualmente pelo botão
+# "Run workflow" na aba Actions do GitHub.
+on:
+  push:
+    branches: [ "main", "master" ]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Baixar o código do repositório
+        uses: actions/checkout@v4
+
+      - name: Instalar Java 17 (necessário para o Android Gradle Plugin 8.x)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Instalar o Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Instalar o Gradle (não depende do wrapper do projeto)
+        uses: gradle/actions/setup-gradle@v6
+        # Por padrao essa action le a versao do Gradle em
+        # gradle/wrapper/gradle-wrapper.properties (que ja temos, apontando pra
+        # 8.7) e instala exatamente essa versao, mesmo sem o gradlew/jar locais.
+
+      - name: Compilar o APK de debug
+        run: gradle assembleDebug --no-daemon --stacktrace
+
+      - name: Publicar o APK gerado como artefato do workflow
+        uses: actions/upload-artifact@v4
+        with:
+          name: patinetetool-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
