@@ -1,7 +1,5 @@
 name: Build APK
 
-# Roda ao enviar código para main, em Pull Requests, e manualmente pelo botão
-# "Run workflow" na aba Actions do GitHub.
 on:
   push:
     branches: [ "main", "master" ]
@@ -12,24 +10,32 @@ jobs:
   build:
     runs-on: ubuntu-latest
 
+    env:
+      # ubuntu-latest ja vem com o Android SDK pre-instalado nesse caminho,
+      # com licencas ja aceitas de fabrica - entao usamos ele diretamente em
+      # vez de deixar uma action de terceiro tentar baixar outra versao
+      # (foi isso que travou no prompt interativo "Accept? (y/N)").
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+
     steps:
       - name: Baixar o código do repositório
         uses: actions/checkout@v4
 
-      - name: Instalar Java 17 (necessário para o Android Gradle Plugin 8.x)
-        uses: actions/setup-java@v4
+      - name: Instalar Java 17
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Instalar o Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Aceitar licenças do Android SDK (sem prompt interativo)
+        run: |
+          SDKMANAGER=$(find "$ANDROID_SDK_ROOT/cmdline-tools" -name "sdkmanager" -type f | sort -V | tail -n 1)
+          echo "Usando sdkmanager em: $SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          "$SDKMANAGER" --install "platforms;android-34" "build-tools;34.0.0" "platform-tools" > /dev/null
 
-      - name: Instalar o Gradle (não depende do wrapper do projeto)
+      - name: Instalar o Gradle (lê a versão do gradle-wrapper.properties)
         uses: gradle/actions/setup-gradle@v6
-        # Por padrao essa action le a versao do Gradle em
-        # gradle/wrapper/gradle-wrapper.properties (que ja temos, apontando pra
-        # 8.7) e instala exatamente essa versao, mesmo sem o gradlew/jar locais.
 
       - name: Compilar o APK de debug
         run: gradle assembleDebug --no-daemon --stacktrace
